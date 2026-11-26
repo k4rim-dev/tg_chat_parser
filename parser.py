@@ -14,8 +14,7 @@ from urllib.parse import unquote, urlsplit
 
 from bs4 import BeautifulSoup
 
-MODELS = {"base": ("Быстрая", 148), "small": ("Точнее", 486)}
-DEFAULT_MODEL = "base"
+from models import DEFAULT_MODEL, MODELS, model_path
 
 
 class Cancelled(Exception):
@@ -84,10 +83,11 @@ def media_path(folder, href):
 
 
 class Transcriber:
-    def __init__(self, model=DEFAULT_MODEL, language="ru", offline=False):
+    def __init__(self, model=DEFAULT_MODEL, language="ru", offline=False, path=None):
         self.model_name = model
         self.language = None if language == "auto" else language
         self.offline = offline
+        self.path = path
         self.model = None
 
     def __call__(self, path):
@@ -99,10 +99,8 @@ class Transcriber:
                     "Для распознавания нужны зависимости из requirements-audio.txt."
                 ) from exc
             try:
-                self.model = WhisperModel(
-                    self.model_name, device="cpu", compute_type="int8",
-                    local_files_only=self.offline,
-                )
+                weights = self.path or model_path(self.model_name, self.offline)
+                self.model = WhisperModel(str(weights), device="cpu", compute_type="int8", local_files_only=True)
             except Exception as exc:
                 raise TranscriptionSetupError(f"Не удалось загрузить модель: {exc}") from exc
         segments, _ = self.model.transcribe(

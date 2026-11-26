@@ -9,7 +9,8 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from audio_queue import AudioQueue, model_cached
+from audio_queue import AudioQueue
+from models import installed_model
 from parser import DEFAULT_MODEL, MODELS, Cancelled, export_folder, parse_export, save_result, summary
 
 
@@ -17,6 +18,9 @@ class Application:
     def __init__(self, root):
         self.root = root
         self.root.title("Telegram Chat Parser")
+        icon = Path(__file__).with_name("assets") / "chat-parser.ico"
+        if sys.platform == "win32" and icon.is_file():
+            self.root.iconbitmap(default=str(icon))
         self.root.geometry("780x720")
         self.root.minsize(640, 550)
         self.events = queue.Queue()
@@ -30,7 +34,7 @@ class Application:
         self.transcribe = tk.BooleanVar(value=False)
         self.offline = tk.BooleanVar(value=False)
         self.model_labels = {
-            f"{name} · {label.lower()} · ≈{size} МБ": name
+            f"{name} · {label.lower()} · ≈{size}": name
             for name, (label, size) in MODELS.items()
         }
         self.model = tk.StringVar(value=next(label for label, name in self.model_labels.items() if name == DEFAULT_MODEL))
@@ -176,17 +180,17 @@ class Application:
     def prepare_audio(self, payload):
         items, result, output, overwrite, model, language, offline = payload
         try:
-            download = not model_cached(model)
-            if download and offline:
+            installed = installed_model(model)
+            if installed is None and offline:
                 raise ValueError(f"Модель {model} ещё не скачана.")
-            if download:
+            if installed is None:
                 size = MODELS[model][1]
-                if not messagebox.askyesno("Загрузка модели", f"Скачать модель {model}? Понадобится около {size} МБ."):
+                if not messagebox.askyesno("Загрузка модели", f"Скачать модель {model}? Понадобится около {size}."):
                     self.stop()
                     self.events.put(("cancel", "Загрузка модели отменена. Файл не сохранён."))
                     return
             self.prepared = (result, output, overwrite)
-            self.audio = AudioQueue(self.audio_panel, items, model, language, download, self.audio_status)
+            self.audio = AudioQueue(self.audio_panel, items, model, language, installed, self.audio_status)
             self.audio.pack(fill="both", expand=True)
             self.audio_status()
         except ImportError:
@@ -202,7 +206,7 @@ class Application:
         if audio.active is not None:
             self.status.set(f"Распознаётся {audio.items[audio.active].path.name}")
         elif audio.busy:
-            self.status.set("Скачивается модель…" if audio.download else "Подготовка распознавания…")
+            self.status.set("Скачивается модель…" if audio.installed is None else "Подготовка распознавания…")
         elif audio.warnings:
             self.status.set("Распознавание завершено с ошибками. Можно сохранить результат.")
         else:
@@ -299,4 +303,7 @@ def launch():
 
 
 if __name__ == "__main__":
+    from multiprocessing import freeze_support
+
+    freeze_support()
     launch()

@@ -4,6 +4,12 @@
 
 ## Запуск на Windows
 
+1. Скачать архив Windows x64 из раздела [Releases](https://github.com/k4rim-dev/tg_chat_parser/releases).
+2. Распаковать архив целиком и открыть `Telegram Chat Parser.exe`. Папка `_internal` должна лежать рядом с EXE. Устанавливать Python не требуется.
+3. Выбрать папку экспорта и место сохранения. При необходимости включить «Распознавать речь», затем нажать «Собрать переписку».
+
+### Запуск из исходников
+
 1. Скачать или клонировать репозиторий.
 2. Установить Python 3.12 с pip и Tcl/Tk либо [uv](https://docs.astral.sh/uv/).
 3. Запустить `setup.bat`. Он создаст `.venv` и установит зависимости.
@@ -17,9 +23,11 @@
 | Модель | Когда выбрать | Размер на диске |
 | --- | --- | ---: |
 | `base` | Быстрее, выбрана по умолчанию | ≈148 МБ |
-| `small` | Точнее, работает дольше | ≈486 МБ |
+| `medium` | Точнее, работает дольше | ≈1,53 ГБ |
 
-Размеры указаны для файлов моделей, отдельно от зависимостей Python. При первом запуске расшифровки окно спросит, скачивать ли выбранную модель. Для загрузки нужен интернет. Скачанные модели остаются в локальном кэше Hugging Face. Текст и аудио обрабатываются локально.
+Размеры указаны для файлов моделей. Если выбранная модель доступна локально, парсер использует её сразу. Он ищет модель в `models/whisper/<модель>` рядом с EXE или исходниками, в соседней папке `mp3_transcriber_ru` и в кэше Hugging Face.
+
+Перед загрузкой отсутствующей модели окно спросит подтверждение. Загруженные модели остаются в кэше Hugging Face. Текст и аудио обрабатываются локально.
 
 Крестик в строке останавливает расшифровку этой записи. Частичный текст отбрасывается, а «Возобновить» запускает запись с начала. После обработки списка нажать «Сохранить результат». Если оставить запись отменённой, в экспорте останется ссылка на вложение. «Отменить экспорт» закрывает всю очередь без сохранения.
 
@@ -27,7 +35,7 @@
 
 ```powershell
 .venv\Scripts\python parser.py "C:\Exports\ChatExport"
-.venv\Scripts\python parser.py "C:\Exports\ChatExport" -o "C:\Exports\chat.md" --transcribe --model small --language ru
+.venv\Scripts\python parser.py "C:\Exports\ChatExport" -o "C:\Exports\chat.md" --transcribe --model medium --language ru
 .venv\Scripts\python parser.py "C:\Exports\ChatExport" --transcribe --offline
 .venv\Scripts\python parser.py --help
 ```
@@ -45,6 +53,9 @@
 | `parser.py` | Разбор HTML, форматы результата и консольный запуск. |
 | `gui.py` | Основное окно на Tkinter. |
 | `audio_queue.py` | Очередь записей и отдельный процесс распознавания. |
+| `models.py` | Поиск и загрузка моделей. |
+| `assets/chat-parser.ico` | Иконка окна и EXE. |
+| `chat_parser.spec` | Конфигурация сборки Windows через PyInstaller. |
 | `setup.bat` | Установка зависимостей на Windows. |
 | `start.bat` | Запуск окна. |
 | `requirements.txt` | Beautiful Soup для разбора HTML. |
@@ -57,3 +68,5 @@
 Локально могут появиться `.venv/` с библиотеками, `__pycache__/` с кэшем Python и скрытая `.git/` с историей репозитория.
 
 Запуск тестов: `.venv\Scripts\python -m unittest discover -s tests -v`.
+
+Для сборки EXE установить зависимости из `requirements-audio.txt` и PyInstaller, затем выполнить `.venv\Scripts\python -m PyInstaller chat_parser.spec`. Готовая папка появится в `dist`.

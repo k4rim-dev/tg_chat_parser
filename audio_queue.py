@@ -3,25 +3,15 @@ import tkinter as tk
 from collections import deque
 from tkinter import ttk
 
+from models import model_path
 from parser import Transcriber, TranscriptionSetupError
 
 
-def model_cached(model):
-    from huggingface_hub import try_to_load_from_cache
-
-    repo = f"Systran/faster-whisper-{model}"
-    files = ("model.bin", "config.json", "tokenizer.json", "vocabulary.txt")
-    return all(isinstance(try_to_load_from_cache(repo, name), str) for name in files)
-
-
-def audio_worker(connection, model, language, download):
+def audio_worker(connection, model, language, installed):
     try:
-        if download:
-            from faster_whisper.utils import download_model
-
-            download_model(model)
-        connection.send(("ready", ""))
-        recognize = Transcriber(model, language, offline=True)
+        installed = installed or model_path(model)
+        connection.send(("ready", installed))
+        recognize = Transcriber(model, language, offline=True, path=installed)
         while True:
             path = connection.recv()
             try:
@@ -42,7 +32,7 @@ def audio_worker(connection, model, language, download):
 
 
 class AudioQueue(ttk.Frame):
-    def __init__(self, parent, items, model, language, download, on_change):
+    def __init__(self, parent, items, model, language, installed, on_change):
         super().__init__(parent)
         self.items = dict(enumerate(items))
         self.pending = deque(self.items)
@@ -51,7 +41,7 @@ class AudioQueue(ttk.Frame):
         self.process = None
         self.connection = None
         self.ready = False
-        self.download = download
+        self.installed = installed
         self.model = model
         self.language = language
         self.on_change = on_change
@@ -146,7 +136,7 @@ class AudioQueue(ttk.Frame):
         context = multiprocessing.get_context("spawn")
         self.connection, child = context.Pipe()
         self.process = context.Process(
-            target=audio_worker, args=(child, self.model, self.language, self.download), daemon=True,
+            target=audio_worker, args=(child, self.model, self.language, self.installed), daemon=True,
         )
         try:
             self.process.start()
@@ -184,7 +174,7 @@ class AudioQueue(ttk.Frame):
                     return
                 if kind == "ready":
                     self.ready = True
-                    self.download = False
+                    self.installed = text
                 else:
                     item = self.items[self.active]
                     if kind == "done":

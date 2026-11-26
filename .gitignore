@@ -2,7 +2,9 @@
 /*/
 !/tests/
 !/.github/
+!/assets/
 !/examples/
+/*.exe
 *.html
 *.txt
 !requirements*.txt
