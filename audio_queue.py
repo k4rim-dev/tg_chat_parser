@@ -64,11 +64,15 @@ class AudioQueue(ttk.Frame):
         self.table.bind("<space>", self.keyboard_action)
         for key, item in self.items.items():
             self.table.insert("", "end", iid=str(key), values=(f"{item.kind} · {item.path.name}", "В очереди", "×"))
-        self.warnings = []
+        self.errors = {}
 
     @property
     def busy(self):
         return self.active is not None or bool(self.pending)
+
+    @property
+    def warnings(self):
+        return [f"{self.items[key].path.name}: {error}" for key, error in self.errors.items()]
 
     def set_row(self, key, status, action=""):
         if self.hover == str(key) and action != "×":
@@ -90,8 +94,9 @@ class AudioQueue(ttk.Frame):
 
     def toggle(self, key):
         self.hide_hint()
-        if key in self.cancelled:
-            self.cancelled.remove(key)
+        if key in self.cancelled or key in self.errors:
+            self.cancelled.discard(key)
+            self.errors.pop(key, None)
             self.pending.appendleft(key)
             self.set_row(key, "В очереди", "×")
         elif key == self.active or key in self.pending:
@@ -158,12 +163,15 @@ class AudioQueue(ttk.Frame):
 
     def fail(self, text):
         self.stop_worker()
-        self.warnings.append(text)
         if self.active is not None:
             self.pending.appendleft(self.active)
             self.active = None
         while self.pending:
-            self.set_row(self.pending.popleft(), "Ошибка")
+            self.set_error(self.pending.popleft(), text)
+
+    def set_error(self, key, text):
+        self.errors[key] = text
+        self.set_row(key, "Ошибка", "Повторить")
 
     def poll(self):
         try:
@@ -181,8 +189,7 @@ class AudioQueue(ttk.Frame):
                         item.set_text(text)
                         self.set_row(self.active, "Готово")
                     else:
-                        self.warnings.append(f"{item.path.name}: {text}")
-                        self.set_row(self.active, "Ошибка")
+                        self.set_error(self.active, text)
                     self.active = None
 
             if self.active is None and self.pending:

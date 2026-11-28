@@ -207,8 +207,8 @@ class Application:
             self.status.set(f"Распознаётся {audio.items[audio.active].path.name}")
         elif audio.busy:
             self.status.set("Скачивается модель…" if audio.installed is None else "Подготовка распознавания…")
-        elif audio.warnings:
-            self.status.set("Распознавание завершено с ошибками. Можно сохранить результат.")
+        elif audio.errors:
+            self.status.set("Можно повторить записи с ошибками или сохранить результат.")
         else:
             self.status.set("Можно сохранить результат или возобновить отменённые записи.")
 
